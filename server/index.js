@@ -214,6 +214,10 @@ app.delete("/api/packages/:id", async (req, res, next) => {
   }
 });
 
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Rota da API não encontrada." });
+});
+
 if (process.env.NODE_ENV === "production") {
   app.use(express.static(path.join(root, "dist")));
   app.get("*", (_req, res) => res.sendFile(path.join(root, "dist", "index.html")));

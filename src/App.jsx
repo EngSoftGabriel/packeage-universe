@@ -20,6 +20,19 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
 }
 
+async function readApiResponse(response) {
+  if (response.status === 204) return null;
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new Error("O servidor não respondeu pela API. Inicie o backend com npm run dev e confira o arquivo .env.");
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("A API retornou uma resposta inválida. Tente novamente.");
+  }
+}
+
 function extractText(text) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const tracking = text.match(/\b[A-Z]{2}\d{8,12}[A-Z]{0,2}\b|\b\d{10,14}\b/i);
@@ -73,7 +86,7 @@ function App() {
         throw new Error("Sua sessão expirou. Faça login novamente.");
       }
       if (!response.ok) throw new Error("Não foi possível carregar as encomendas.");
-      setPackages(await response.json());
+      setPackages(await readApiResponse(response));
     } catch (loadError) {
       setError(loadError.message);
     } finally {
@@ -87,6 +100,8 @@ function App() {
       try {
         const response = await fetch("/api/auth/session");
         if (response.ok) {
+          const session = await readApiResponse(response);
+          if (!session?.authenticated) throw new Error("Não foi possível verificar sua sessão.");
           setAuthenticated(true);
           await loadPackages();
         } else if (response.status !== 401) {
@@ -187,7 +202,7 @@ function App() {
         method: editing ? "PUT" : "POST",
         body,
       });
-      const result = response.status === 204 ? null : await response.json();
+      const result = await readApiResponse(response);
       if (!response.ok) throw new Error(result?.error || "Não foi possível salvar a encomenda.");
       await loadPackages();
       closeForm();
@@ -204,7 +219,7 @@ function App() {
       .forEach(([key, value]) => body.append(key, value || ""));
     try {
       const response = await fetch(`/api/packages/${entry.id}`, { method: "PUT", body });
-      const result = await response.json();
+      const result = await readApiResponse(response);
       if (!response.ok) throw new Error(result.error || "Não foi possível atualizar o status.");
       setPackages((current) => current.map((item) => item.id === entry.id ? result : item));
     } catch (statusError) {
@@ -233,7 +248,7 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: loginUsername, password: loginPassword }),
       });
-      const result = await response.json();
+      const result = await readApiResponse(response);
       if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
       setAuthenticated(true);
       setLoginPassword("");
