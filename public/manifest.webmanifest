@@ -1,0 +1,17 @@
+{
+  "name": "Package Universe",
+  "short_name": "Package",
+  "description": "Controle de encomendas do condomínio",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f5",
+  "theme_color": "#008000",
+  "icons": [
+    {
+      "src": "/package-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
