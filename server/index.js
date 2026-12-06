@@ -1,6 +1,7 @@
+import "dotenv/config";
 import express from "express";
 import multer from "multer";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,14 @@ const uploadDirectory = path.join(root, "uploads");
 const dataFile = path.join(dataDirectory, "packages.json");
 const app = express();
 const port = process.env.PORT || 3001;
+const adminUsername = process.env.PACKAGE_ADMIN_USERNAME;
+const adminPassword = process.env.PACKAGE_ADMIN_PASSWORD;
+const sessionCookie = "package_session";
+const sessionLifetimeMs = 12 * 60 * 60 * 1000;
+const loginWindowMs = 15 * 60 * 1000;
+const maxLoginAttempts = 5;
+const sessions = new Map();
+const loginAttempts = new Map();
 const upload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, callback) => callback(null, uploadDirectory),
@@ -23,6 +32,10 @@ const upload = multer({
   },
 });
 
+if (!adminUsername || !adminPassword) {
+  throw new Error("Configure PACKAGE_ADMIN_USERNAME e PACKAGE_ADMIN_PASSWORD no arquivo .env.");
+}
+
 await mkdir(dataDirectory, { recursive: true });
 await mkdir(uploadDirectory, { recursive: true });
 try {
@@ -33,7 +46,78 @@ try {
 }
 
 app.use(express.json({ limit: "1mb" }));
-app.use("/uploads", express.static(uploadDirectory));
+
+function getSessionToken(req) {
+  const cookie = req.headers.cookie?.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(`${sessionCookie}=`));
+  return cookie?.slice(sessionCookie.length + 1);
+}
+
+function requireAuth(req, res, next) {
+  const token = getSessionToken(req);
+  const session = token && sessions.get(token);
+  if (!session || session.expiresAt <= Date.now()) {
+    if (token) sessions.delete(token);
+    res.set("Cache-Control", "no-store");
+    return res.status(401).json({ error: "Sessão expirada. Faça login novamente." });
+  }
+  req.sessionToken = token;
+  res.set("Cache-Control", "no-store");
+  next();
+}
+
+function matchesSecret(expected, supplied) {
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  return expectedBuffer.length === suppliedBuffer.length && timingSafeEqual(expectedBuffer, suppliedBuffer);
+}
+
+function setSessionCookie(res, token, maxAge) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${sessionCookie}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure}`);
+}
+
+app.post("/api/auth/login", (req, res) => {
+  const ip = req.ip;
+  const now = Date.now();
+  let attempts = loginAttempts.get(ip);
+  if (!attempts || attempts.expiresAt <= now) {
+    attempts = { count: 0, expiresAt: now + loginWindowMs };
+    loginAttempts.set(ip, attempts);
+  }
+  if (attempts.count >= maxLoginAttempts) {
+    return res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos e tente novamente." });
+  }
+
+  const username = typeof req.body?.username === "string" ? req.body.username : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const validUsername = matchesSecret(adminUsername, username);
+  const validPassword = matchesSecret(adminPassword, password);
+  if (!validUsername || !validPassword) {
+    attempts.count += 1;
+    return res.status(401).json({ error: "Usuário ou senha incorretos." });
+  }
+
+  loginAttempts.delete(ip);
+  const token = randomBytes(32).toString("hex");
+  sessions.set(token, { expiresAt: now + sessionLifetimeMs });
+  setSessionCookie(res, token, Math.floor(sessionLifetimeMs / 1000));
+  res.json({ authenticated: true });
+});
+
+app.get("/api/auth/session", requireAuth, (_req, res) => {
+  res.json({ authenticated: true });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const token = getSessionToken(req);
+  if (token) sessions.delete(token);
+  setSessionCookie(res, "", 0);
+  res.status(204).end();
+});
+
+app.use("/api/packages", requireAuth);
+app.use("/uploads", requireAuth, express.static(uploadDirectory));
 
 async function readPackages() {
   return JSON.parse(await readFile(dataFile, "utf8"));
