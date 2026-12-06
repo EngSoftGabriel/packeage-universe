@@ -7,8 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const dataDirectory = path.join(root, "data");
-const uploadDirectory = path.join(root, "uploads");
+const dataDirectory = path.resolve(process.env.PACKAGE_DATA_DIR || path.join(root, "data"));
+const uploadDirectory = path.resolve(process.env.PACKAGE_UPLOAD_DIR || path.join(root, "uploads"));
 const dataFile = path.join(dataDirectory, "packages.json");
 const app = express();
 const port = process.env.PORT || 3001;
@@ -46,6 +46,10 @@ try {
 }
 
 app.use(express.json({ limit: "1mb" }));
+
+app.get("/healthz", (_req, res) => {
+  res.json({ status: "ok" });
+});
 
 function getSessionToken(req) {
   const cookie = req.headers.cookie?.split(";").map((part) => part.trim())
