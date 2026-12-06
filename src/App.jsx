@@ -50,6 +50,10 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installHelp, setInstallHelp] = useState(false);
   const photoInput = useRef(null);
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const greeting = currentHour < 4 || currentHour >= 18
+    ? "Boa noite"
+    : currentHour < 12 ? "Bom dia" : "Boa tarde";
 
   async function loadPackages() {
     setLoading(true);
@@ -67,12 +71,16 @@ function App() {
 
   useEffect(() => {
     loadPackages();
+    const clock = window.setInterval(() => setCurrentHour(new Date().getHours()), 60_000);
     const handleInstall = (event) => {
       event.preventDefault();
       setInstallPrompt(event);
     };
     window.addEventListener("beforeinstallprompt", handleInstall);
-    return () => window.removeEventListener("beforeinstallprompt", handleInstall);
+    return () => {
+      window.clearInterval(clock);
+      window.removeEventListener("beforeinstallprompt", handleInstall);
+    };
   }, []);
 
   const visiblePackages = useMemo(() => {
@@ -246,7 +254,7 @@ function App() {
         <section className="welcome-row">
           <div>
             <p className="eyebrow">CONTROLE DE ENCOMENDAS</p>
-            <h1>Bom dia! <span aria-hidden="true">☀</span></h1>
+            <h1>{greeting}! <span aria-hidden="true">{greeting === "Boa noite" ? "☾" : "☀"}</span></h1>
             <p className="muted">Tudo organizado para deixar seu trabalho mais ágil.</p>
           </div>
           <button className="button button-primary new-package" onClick={() => openForm()}>
