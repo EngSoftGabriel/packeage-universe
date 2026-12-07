@@ -49,12 +49,6 @@ function extractText(text) {
 function App() {
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [authChecking, setAuthChecking] = useState(true);
-  const [loginUsername, setLoginUsername] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [loginSubmitting, setLoginSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -79,12 +73,6 @@ function App() {
     setError("");
     try {
       const response = await fetch("/api/packages");
-      if (response.status === 401) {
-        setAuthenticated(false);
-        setPackages([]);
-        setLoginError("Sua sessão expirou. Faça login novamente.");
-        throw new Error("Sua sessão expirou. Faça login novamente.");
-      }
       if (!response.ok) throw new Error("Não foi possível carregar as encomendas.");
       setPackages(await readApiResponse(response));
     } catch (loadError) {
@@ -95,25 +83,7 @@ function App() {
   }
 
   useEffect(() => {
-    let active = true;
-    async function checkSession() {
-      try {
-        const response = await fetch("/api/auth/session");
-        if (response.ok) {
-          const session = await readApiResponse(response);
-          if (!session?.authenticated) throw new Error("Não foi possível verificar sua sessão.");
-          setAuthenticated(true);
-          await loadPackages();
-        } else if (response.status !== 401) {
-          throw new Error("Não foi possível verificar sua sessão.");
-        }
-      } catch {
-        if (active) setLoginError("Não foi possível conectar ao servidor. Verifique se o app está disponível.");
-      } finally {
-        if (active) setAuthChecking(false);
-      }
-    }
-    checkSession();
+    loadPackages();
     const clock = window.setInterval(() => setCurrentHour(new Date().getHours()), 60_000);
     const handleInstall = (event) => {
       event.preventDefault();
@@ -121,7 +91,6 @@ function App() {
     };
     window.addEventListener("beforeinstallprompt", handleInstall);
     return () => {
-      active = false;
       window.clearInterval(clock);
       window.removeEventListener("beforeinstallprompt", handleInstall);
     };
@@ -238,43 +207,6 @@ function App() {
     }
   }
 
-  async function login(event) {
-    event.preventDefault();
-    setLoginSubmitting(true);
-    setLoginError("");
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: loginUsername, password: loginPassword }),
-      });
-      const result = await readApiResponse(response);
-      if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
-      setAuthenticated(true);
-      setLoginPassword("");
-      await loadPackages();
-    } catch (loginRequestError) {
-      setLoginError(loginRequestError.message);
-    } finally {
-      setLoginSubmitting(false);
-    }
-  }
-
-  async function logout() {
-    try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
-      if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
-      setAuthenticated(false);
-      setPackages([]);
-      setError("");
-      setLoginUsername("");
-      setLoginPassword("");
-      setLoginError("");
-    } catch (logoutError) {
-      setError(logoutError.message);
-    }
-  }
-
   function downloadReport() {
     const now = new Date();
     const start = new Date(now);
@@ -319,31 +251,6 @@ function App() {
     setInstallPrompt(null);
   }
 
-  if (authChecking) {
-    return <main className="auth-loading"><span className="brand-mark">P</span><p>Verificando acesso...</p></main>;
-  }
-
-  if (!authenticated) {
-    return (
-      <main className="login-screen">
-        <section className="login-card">
-          <a className="brand login-brand" href="#" aria-label="Package Universe">
-            <span className="brand-mark" aria-hidden="true">P</span>
-            <span>Package <strong>Universe</strong></span>
-          </a>
-          <div className="login-heading"><p className="eyebrow">ACESSO RESTRITO</p><h1>Entre na sua conta</h1><p className="muted">Faça login para gerenciar as encomendas.</p></div>
-          <form onSubmit={login} className="login-form">
-            <label>Usuário<input required autoComplete="username" autoCapitalize="none" spellCheck="false" value={loginUsername} onChange={(event) => setLoginUsername(event.target.value)} placeholder="Digite seu usuário" /></label>
-            <label>Senha<input required type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Digite sua senha" /></label>
-            {loginError && <div className="error-banner" role="alert">{loginError}</div>}
-            <button className="button button-primary login-submit" disabled={loginSubmitting}>{loginSubmitting ? "Entrando..." : "Entrar"}</button>
-          </form>
-          <p className="login-footer"><span className="secure-dot" /> Acesso protegido</p>
-        </section>
-      </main>
-    );
-  }
-
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -355,7 +262,6 @@ function App() {
           <button className="button button-outline install-button" onClick={installApp}>
             <span aria-hidden="true">↓</span> Baixar app
           </button>
-          <button className="button button-outline logout-button" onClick={logout}>Sair</button>
         </div>
       </header>
 

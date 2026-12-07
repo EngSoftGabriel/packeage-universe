@@ -11,20 +11,18 @@ O frontend continua na Vercel. A API Express é executada como um serviço Node 
    | Variável | Valor |
    | --- | --- |
    | `NODE_ENV` | `production` |
-   | `PACKAGE_ADMIN_USERNAME` | `packageadmin` |
-   | `PACKAGE_ADMIN_PASSWORD` | Uma senha forte, definida no painel |
    | `PACKAGE_DATA_DIR` | `/data` |
    | `PACKAGE_UPLOAD_DIR` | `/data/uploads` |
 
 4. Configure o health check como `/healthz` e gere um domínio público.
 5. Confirme que `https://<dominio-do-backend>/healthz` retorna `{"status":"ok"}`.
 
-O serviço precisa permanecer com uma instância enquanto as sessões forem mantidas em memória. Os registros e as fotos ficam no volume persistente.
+Mantenha uma única instância do serviço para evitar conflitos no armazenamento baseado em arquivos. Os registros e as fotos ficam no volume persistente.
 
 ## Vercel
 
 1. Em **Project Settings → Environment Variables**, defina `API_BACKEND_URL` como a origem do domínio Railway, por exemplo `https://<dominio-do-backend>` — sem barra final.
 2. Aplique a variável ao ambiente **Production** e faça um novo deploy.
-3. Sem uma sessão, `https://packeage-universe.vercel.app/api/auth/session` deve responder `401` com JSON. Um `404` indica que o proxy não foi configurado ou que o deploy ainda não terminou.
+3. Confirme que `https://packeage-universe.vercel.app/api/packages` retorna os registros sem exigir uma sessão. Os registros, as operações de edição e exclusão e as fotos ficam públicos.
 
 O arquivo `.env` local não é enviado para nenhuma plataforma; configure as variáveis diretamente nos painéis dos serviços.
