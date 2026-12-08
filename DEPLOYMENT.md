@@ -21,8 +21,8 @@ Mantenha uma única instância do serviço para evitar conflitos no armazenament
 
 ## Vercel
 
-1. Em **Project Settings → Environment Variables**, defina `API_BACKEND_URL` como a origem do domínio Railway, por exemplo `https://<dominio-do-backend>` — sem barra final.
-2. Aplique a variável ao ambiente **Production** e faça um novo deploy.
-3. Confirme que `https://packeage-universe.vercel.app/api/packages` retorna os registros sem exigir uma sessão. Os registros, as operações de edição e exclusão e as fotos ficam públicos.
+1. Em **Project Settings → Environment Variables**, defina `API_BACKEND_URL` como a origem HTTPS do domínio Railway, por exemplo `https://<dominio-do-backend>` — sem caminho, parâmetros ou barra final.
+2. Aplique a variável a cada ambiente Vercel que será usado (**Production**, **Preview** e/ou **Development**) e faça um novo deploy. O build é interrompido com uma mensagem explícita se essa variável estiver ausente ou inválida, evitando publicar uma interface sem API.
+3. Confirme que `https://packeage-universe.vercel.app/healthz` retorna `{"status":"ok"}` e que `https://packeage-universe.vercel.app/api/packages` retorna os registros sem exigir uma sessão. Os registros, as operações de edição e exclusão e as fotos ficam públicos.
 
 O arquivo `.env` local não é enviado para nenhuma plataforma; configure as variáveis diretamente nos painéis dos serviços.

@@ -24,7 +24,7 @@ async function readApiResponse(response) {
   if (response.status === 204) return null;
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
-    throw new Error("O servidor não respondeu pela API. Inicie o backend com npm run dev e confira o arquivo .env.");
+    throw new Error("A API não respondeu corretamente. No desenvolvimento, inicie npm run dev; em produção, confira API_BACKEND_URL na Vercel e se o backend está ativo.");
   }
   try {
     return await response.json();
@@ -62,7 +62,8 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installHelp, setInstallHelp] = useState(false);
-  const photoInput = useRef(null);
+  const cameraInput = useRef(null);
+  const galleryInput = useRef(null);
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
   const greeting = currentHour < 4 || currentHour >= 18
     ? "Boa noite"
@@ -128,16 +129,18 @@ function App() {
   }
 
   function handlePhoto(event) {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setError("");
+    input.value = "";
   }
 
   async function scanPhoto() {
     if (!photo && !photoPreview) {
-      photoInput.current?.click();
+      cameraInput.current?.click();
       return;
     }
     const image = photo || photoPreview;
@@ -353,8 +356,9 @@ function App() {
             <form onSubmit={submitForm}>
               <div className="photo-panel">
                 {photoPreview ? <img className="photo-preview" src={photoPreview} alt="Prévia da encomenda" /> : <div className="photo-placeholder"><span>▧</span><strong>Fotografe a etiqueta</strong><small>Os dados lidos podem ser corrigidos antes de salvar.</small></div>}
-                <input ref={photoInput} type="file" accept="image/*" capture="environment" onChange={handlePhoto} hidden />
-                <div className="photo-actions"><button type="button" className="button button-outline" onClick={() => photoInput.current?.click()}>{photoPreview ? "Trocar foto" : "Tirar / escolher foto"}</button><button type="button" className="button button-light" onClick={scanPhoto} disabled={scanning}>{scanning ? "Lendo etiqueta..." : "Ler dados da foto"}</button></div>
+                <input ref={cameraInput} type="file" accept="image/*" capture="environment" onChange={handlePhoto} hidden />
+                <input ref={galleryInput} type="file" accept="image/*" onChange={handlePhoto} hidden />
+                <div className="photo-actions"><button type="button" className="button button-outline" onClick={() => cameraInput.current?.click()}>{photoPreview ? "Tirar outra foto" : "Fotografar encomenda"}</button><button type="button" className="button button-outline" onClick={() => galleryInput.current?.click()}>{photoPreview ? "Escolher outra foto" : "Escolher da galeria"}</button><button type="button" className="button button-light" onClick={scanPhoto} disabled={scanning}>{scanning ? "Lendo etiqueta..." : "Ler dados da foto"}</button></div>
               </div>
               <div className="form-grid">
                 <label>Morador / destinatário *<input required value={form.resident} onChange={(event) => setForm({ ...form, resident: event.target.value })} placeholder="Ex.: Ana Souza" /></label>
